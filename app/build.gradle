@@ -14,6 +14,13 @@ android {
         versionName '1.0'
     }
 
+    sourceSets {
+        main {
+            // папка data/ целиком попадает в APK как assets
+            assets.srcDirs = ['../data']
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

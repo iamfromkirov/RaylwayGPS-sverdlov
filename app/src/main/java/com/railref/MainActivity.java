@@ -81,6 +81,11 @@ public class MainActivity extends Activity implements LocationListener {
         load.setOnClickListener(v -> pickFiles());
         root.addView(load);
 
+        Button reset = new Button(this);
+        reset.setText("Вернуть встроенные данные (Балезино — Зилай)");
+        reset.setOnClickListener(v -> resetToBundled());
+        root.addView(reset);
+
         status = text(14);
         gps = text(14);
         result = text(22);
@@ -157,25 +162,47 @@ public class MainActivity extends Activity implements LocationListener {
     private byte[] readAll(Uri u) throws IOException {
         try (InputStream in = getContentResolver().openInputStream(u)) {
             if (in == null) throw new IOException("не открывается");
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            byte[] buf = new byte[65536];
-            for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
-            return o.toByteArray();
+            return readStream(in);
         }
     }
 
+    /** Папка в assets (из data/ в проекте), данные которой встроены в APK. */
+    private static final String BUNDLED = "balezino-zilay";
+
+    private static byte[] readStream(InputStream in) throws IOException {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        byte[] buf = new byte[65536];
+        for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+        return o.toByteArray();
+    }
+
+    /** Загруженные пользователем файлы важнее встроенных. */
     private void loadStored() {
+        data.clear();
+        try {
+            String[] names = getAssets().list(BUNDLED);
+            if (names != null) for (String name : names) {
+                Source s = Loader.sourceOf(name);
+                if (s == null) continue;
+                try (InputStream in = getAssets().open(BUNDLED + "/" + name)) {
+                    data.put(s, Loader.parse(s, readStream(in)));
+                }
+            }
+        } catch (IOException ignored) { }
         for (Source s : Source.values()) {
             File f = new File(getFilesDir(), s.name() + ".xml");
             if (!f.isFile()) continue;
             try (FileInputStream in = new FileInputStream(f)) {
-                ByteArrayOutputStream o = new ByteArrayOutputStream();
-                byte[] buf = new byte[65536];
-                for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
-                data.put(s, Loader.parse(s, o.toByteArray()));
+                data.put(s, Loader.parse(s, readStream(in)));
             } catch (IOException ignored) { }
         }
         refresh();
+    }
+
+    private void resetToBundled() {
+        for (Source s : Source.values()) //noinspection ResultOfMethodCallIgnored
+            new File(getFilesDir(), s.name() + ".xml").delete();
+        loadStored();
     }
 
     // ---------- GPS ----------
