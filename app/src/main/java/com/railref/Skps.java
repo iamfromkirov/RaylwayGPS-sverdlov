@@ -50,7 +50,7 @@ final class Skps {
             double lat = dms(m.group(2), m.group(3), m.group(4));
             double lon = dms(m.group(5), m.group(6), m.group(7));
             groups.computeIfAbsent(key, k -> new ArrayList<>())
-                    .add(new Row(n, new Pt(n, title, lat, lon, false)));
+                    .add(new Row(n, new Pt(n, title, lat, lon, false, name.trim())));
         }
 
         List<List<Pt>> segments = new ArrayList<>();
