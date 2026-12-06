@@ -23,7 +23,9 @@ import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -34,8 +36,6 @@ public class MainActivity extends Activity implements LocationListener {
     private static final String BUNDLED = "balezino-zilay";
     /** Точность хуже этого значения выделяется красным, м. */
     private static final float BAD_ACCURACY_M = 10;
-    /** Дальше этого расстояния до ближайшей точки расчёт не показывается, м. */
-    static final double FAR_M = 5000;
     private static final int RED = Color.rgb(0xD3, 0x2F, 0x2F);
 
     private final Map<Source, Dataset> data = new EnumMap<>(Source.class);
@@ -86,18 +86,26 @@ public class MainActivity extends Activity implements LocationListener {
     // ---------- данные ----------
 
     private void loadBundled() {
+        List<List<Pt>> extra = new ArrayList<>();
         try {
             String[] names = getAssets().list(BUNDLED);
             if (names == null) return;
             for (String name : names) {
-                Source s = Loader.sourceOf(name);
-                if (s == null) continue;
+                boolean csv = name.toLowerCase(Locale.ROOT).endsWith(".csv");
+                Source s = csv ? null : Loader.sourceOf(name);
+                if (s == null && !csv) continue;
                 try (InputStream in = getAssets().open(BUNDLED + "/" + name)) {
                     ByteArrayOutputStream o = new ByteArrayOutputStream();
                     byte[] buf = new byte[65536];
                     for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
-                    data.put(s, Loader.parse(s, o.toByteArray()));
+                    if (csv) extra.addAll(Skps.parse(o.toByteArray()));
+                    else data.put(s, Loader.parse(s, o.toByteArray()));
                 }
+            }
+            // дополнительные точки (не километры) одинаковы для нечётного и чётного источника
+            for (Source s : new Source[]{Source.ODD, Source.EVEN}) {
+                Dataset d = data.get(s);
+                if (d != null && !extra.isEmpty()) data.put(s, Skps.merge(d, extra));
             }
         } catch (IOException ignored) { }
     }
@@ -177,7 +185,11 @@ public class MainActivity extends Activity implements LocationListener {
         SpannableStringBuilder st = new SpannableStringBuilder();
         for (Source s : Source.values()) {
             Dataset d = data.get(s);
-            st.append(s.title).append(": ").append(d == null ? "нет файла" : d.size() + " точек").append('\n');
+            st.append(s.title).append(": ");
+            if (d == null) st.append("нет файла");
+            else if (d.size() == d.fileCount) st.append(d.size() + " точек");
+            else st.append(d.fileCount + " точек + " + (d.size() - d.fileCount) + " доп.");
+            st.append('\n');
         }
         st.append("GPS: ");
         boolean on = gpsOn();
@@ -207,25 +219,8 @@ public class MainActivity extends Activity implements LocationListener {
             Dataset d = data.get(s);
             if (d == null) { sb.append(s.title).append(": файл не загружен\n\n"); continue; }
             Result r = Locator.locate(d, last.getLatitude(), last.getLongitude());
-            if (r != null) sb.append(format(r)).append("\n\n");
+            if (r != null) sb.append(r.text()).append("\n\n");
         }
         result.setText(sb.toString().trim());
-    }
-
-    static String format(Result r) {
-        if (r.nearest > FAR_M)
-            return r.source.title + "\nДалеко до трассы: до ближайшей точки " + Math.round(r.nearest) + " м";
-        StringBuilder sb = new StringBuilder(r.source.title).append('\n');
-        for (Ref f : r.refs)
-            sb.append(f.pt.label()).append(' ').append(signed(f.along)).append(" м\n");
-        long side = Math.round(Math.abs(r.across));
-        sb.append(side == 0 ? "на линии" : side + " м " + (r.across > 0 ? "слева" : "справа"));
-        sb.append("\n(+ в сторону возрастания номеров, азимут ").append(Math.round(r.bearing)).append("°)");
-        return sb.toString();
-    }
-
-    private static String signed(double v) {
-        long n = Math.round(v);
-        return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
     }
 }
