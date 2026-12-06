@@ -271,14 +271,18 @@ public class MainActivity extends Activity implements LocationListener {
         result.setText(sb.toString().trim());
     }
 
+    /** Дальше этого расстояния до ближайшей точки расчёт не показывается, м. */
+    static final double FAR_M = 5000;
+
     static String format(Result r) {
+        if (r.nearest > FAR_M)
+            return r.source.title + "\nДалеко до трассы: до ближайшей точки " + Math.round(r.nearest) + " м";
         StringBuilder sb = new StringBuilder(r.source.title).append('\n');
         for (Ref f : r.refs)
             sb.append(f.pt.label()).append(' ').append(signed(f.along)).append(" м\n");
         long side = Math.round(Math.abs(r.across));
         sb.append(side == 0 ? "на линии" : side + " м " + (r.across > 0 ? "слева" : "справа"));
         sb.append("\n(+ в сторону возрастания номеров, азимут ").append(Math.round(r.bearing)).append("°)");
-        if (r.nearest > 500) sb.append("\nДалеко от трассы: до ближайшей точки ").append(Math.round(r.nearest)).append(" м");
         return sb.toString();
     }
 

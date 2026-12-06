@@ -6,6 +6,7 @@
     <application
         android:label="Привязка к трассе"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name=".MainActivity"
