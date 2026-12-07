@@ -23,4 +23,9 @@ final class Pt {
         int n = num >= 10000 ? num - 10000 : num;
         return "№" + n + (name.isEmpty() ? "" : " (" + name + ")");
     }
+
+    /** Короткая подпись для схемы: у точек с полным названием — только номер, чтобы подпись не обрезалась. */
+    String shortLabel() {
+        return fullName != null ? "№" + num : label();
+    }
 }

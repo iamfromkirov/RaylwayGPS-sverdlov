@@ -15,6 +15,7 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -42,7 +43,8 @@ public class MainActivity extends Activity implements LocationListener {
     private Location last;
     private long lastGpsFix; // время последнего определения именно по GPS, мс
 
-    private TextView status, result;
+    private TextView status;
+    private LinearLayout resultBox;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -69,11 +71,11 @@ public class MainActivity extends Activity implements LocationListener {
         status.setPadding(pad, pad, pad, 0);
         root.addView(status, new LinearLayout.LayoutParams(-1, -2));
 
-        result = new TextView(this);
-        result.setTextSize(22);
-        result.setPadding(pad, dp(12), pad, pad);
+        resultBox = new LinearLayout(this);
+        resultBox.setOrientation(LinearLayout.VERTICAL);
+        resultBox.setPadding(pad, dp(12), pad, pad);
         ScrollView sv = new ScrollView(this);
-        sv.addView(result);
+        sv.addView(resultBox);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
 
@@ -199,7 +201,7 @@ public class MainActivity extends Activity implements LocationListener {
         if (last == null) {
             st.append("Координаты: нет");
             status.setText(st);
-            result.setText(hasPermission() ? "Ожидание координат…" : "Нет разрешения на определение местоположения");
+            showMessage(hasPermission() ? "Ожидание координат…" : "Нет разрешения на определение местоположения");
             return;
         }
         st.append(String.format(Locale.US, "Координаты: %.6f, %.6f%n", last.getLatitude(), last.getLongitude()));
@@ -214,13 +216,32 @@ public class MainActivity extends Activity implements LocationListener {
         add(st, sourceName(last.getProvider()), !LocationManager.GPS_PROVIDER.equals(last.getProvider()));
         status.setText(st);
 
-        StringBuilder sb = new StringBuilder();
+        resultBox.removeAllViews();
         for (Source s : Source.values()) {
             Dataset d = data.get(s);
-            if (d == null) { sb.append(s.title).append(": файл не загружен\n\n"); continue; }
+            if (d == null) { addText(s.title + ": файл не загружен"); continue; }
             Result r = Locator.locate(d, last.getLatitude(), last.getLongitude());
-            if (r != null) sb.append(r.text()).append("\n\n");
+            if (r == null) continue;
+            addText(r.text());
+            if (r.nearest <= Result.FAR_M) // схема есть только когда расчёт показан
+                resultBox.addView(new SchemeView(this, r), new LinearLayout.LayoutParams(-1, -2));
+            addSpace();
         }
-        result.setText(sb.toString().trim());
+    }
+
+    private void showMessage(String message) {
+        resultBox.removeAllViews();
+        addText(message);
+    }
+
+    private void addText(String message) {
+        TextView t = new TextView(this);
+        t.setTextSize(22);
+        t.setText(message);
+        resultBox.addView(t, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void addSpace() {
+        resultBox.addView(new View(this), new LinearLayout.LayoutParams(-1, dp(18)));
     }
 }

@@ -48,4 +48,4 @@
 Готовый файл — в разделе Artifacts запуска (`RailRef-debug-apk`). Установка: скачать, распаковать, открыть `app-debug.apk` на телефоне
 (разрешить установку из неизвестных источников). Нужен Android 7.0 и новее.
 
-Проверка расчёта локально: `javac -encoding UTF-8 -d out app/src/main/java/com/railref/{Cipher,Pt,Source,Geo,Dataset,Loader,Skps,Ref,Result,Locator}.java tools/Check.java && java -cp out com.railref.Check <папка с xml>`.
+Проверка расчёта локально: `javac -encoding UTF-8 -d out app/src/main/java/com/railref/{Cipher,Pt,Source,Geo,Dataset,Loader,Skps,Ref,Result,Scheme,Locator}.java tools/Check.java && java -cp out com.railref.Check <папка с xml>`.
